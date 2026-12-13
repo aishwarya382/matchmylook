@@ -24,8 +24,8 @@ export const CATEGORY_LABELS = {
   footwear: 'Footwear',
 };
 
-const FLASH_MODEL = process.env.AI_MODEL?.trim() || 'gemini-2.5-flash';
-const TRYON_MODEL = 'gemini-2.0-flash-exp-image-generation';
+const FLASH_MODEL = process.env.AI_MODEL?.trim() || 'gemini-3.5-flash-lite';
+const TRYON_MODEL = process.env.TRYON_MODEL?.trim() || 'gemini-2.5-flash-image';
 
 const getGeminiKey = () => {
   if (isPlaceholderEnv(process.env.AI_API_KEY)) {
@@ -37,6 +37,92 @@ const getGeminiKey = () => {
 };
 
 const callGeminiJson = async ({ model = FLASH_MODEL, parts, responseSchema, temperature = 0.2 }) => {
+  // 1. Prefer Cloudflare Workers AI FLUX.2 Klein 4B (free tier, true image-to-image)
+  const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const cfApiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
+
+  if (cfAccountId && cfApiToken) {
+    const cfEndpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(
+      cfAccountId
+    )}/ai/run/@cf/black-forest-labs/flux-2-klein-4b`;
+
+    const form = new FormData();
+    form.append('prompt', prompt.slice(0, 2000));
+    form.append('width', '768');
+    form.append('height', '1024');
+
+    const userBuf = Buffer.from(dressImageBase64, 'base64');
+    form.append(
+      'input_image_0',
+      new Blob([userBuf], { type: dressMimeType || 'image/jpeg' }),
+      'user-photo.jpg'
+    );
+
+    productImages.slice(0, 3).forEach((p, idx) => {
+      const pBuf = Buffer.from(p.data, 'base64');
+      form.append(
+        `input_image_${idx + 1}`,
+        new Blob([pBuf], { type: p.mimeType || 'image/jpeg' }),
+        `product-${idx + 1}.jpg`
+      );
+    });
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 60000);
+    let cfRes;
+    try {
+      cfRes = await fetch(cfEndpoint, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${cfApiToken}` },
+        body: form,
+        signal: controller.signal,
+      });
+    } catch (e) {
+      clearTimeout(timer);
+      const err = new Error(
+        e.name === 'AbortError'
+          ? 'Cloudflare Workers AI image generation timed out.'
+          : `Cloudflare Workers AI request failed: ${e.message}`
+      );
+      err.statusCode = 504;
+      throw err;
+    }
+    clearTimeout(timer);
+
+    const contentType = cfRes.headers.get('content-type') || '';
+    if (!cfRes.ok) {
+      const errPayload = await cfRes.json().catch(() => ({}));
+      const msg =
+        errPayload?.errors?.[0]?.message ||
+        errPayload?.error ||
+        `Cloudflare Workers AI error (${cfRes.status})`;
+      const err = new Error(msg);
+      err.statusCode = cfRes.status === 429 ? 503 : 502;
+      throw err;
+    }
+
+    if (contentType.startsWith('image/')) {
+      const buf = Buffer.from(await cfRes.arrayBuffer());
+      return {
+        base64: buf.toString('base64'),
+        mimeType: contentType.split(';')[0].trim(),
+        isModelPreview: !hasPerson,
+      };
+    }
+
+    const cfJson = await cfRes.json().catch(() => ({}));
+    const b64 = cfJson?.result?.image;
+    if (!b64) {
+      throw new Error('Cloudflare Workers AI did not return an image.');
+    }
+    return {
+      base64: b64,
+      mimeType: 'image/png',
+      isModelPreview: !hasPerson,
+    };
+  }
+
+  // 2. Fallback to Gemini if Cloudflare Workers AI is not configured
   const apiKey = getGeminiKey();
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
@@ -172,7 +258,7 @@ Return structured JSON with:
       { inline_data: { mime_type: mimeType, data: imageBase64 } },
     ],
     responseSchema,
-    temperature: 0.2,
+    temperature: 0,
   });
 };
 
@@ -223,7 +309,7 @@ Return JSON with "rankings": array of { id, matchScore, reason }. Only use IDs f
       model: FLASH_MODEL,
       parts: [{ text: prompt }],
       responseSchema,
-      temperature: 0.1,
+      temperature: 0,
     });
 
     const scoreMap = new Map();
@@ -370,6 +456,92 @@ export const generateTryOnImage = async ({
   dressAnalysis,
   poseVariation = '',
 }) => {
+  // 1. Prefer Cloudflare Workers AI FLUX.2 Klein 4B (free tier, true image-to-image)
+  const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const cfApiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
+
+  if (cfAccountId && cfApiToken) {
+    const cfEndpoint = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(
+      cfAccountId
+    )}/ai/run/@cf/black-forest-labs/flux-2-klein-4b`;
+
+    const form = new FormData();
+    form.append('prompt', prompt.slice(0, 2000));
+    form.append('width', '768');
+    form.append('height', '1024');
+
+    const userBuf = Buffer.from(dressImageBase64, 'base64');
+    form.append(
+      'input_image_0',
+      new Blob([userBuf], { type: dressMimeType || 'image/jpeg' }),
+      'user-photo.jpg'
+    );
+
+    productImages.slice(0, 3).forEach((p, idx) => {
+      const pBuf = Buffer.from(p.data, 'base64');
+      form.append(
+        `input_image_${idx + 1}`,
+        new Blob([pBuf], { type: p.mimeType || 'image/jpeg' }),
+        `product-${idx + 1}.jpg`
+      );
+    });
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 60000);
+    let cfRes;
+    try {
+      cfRes = await fetch(cfEndpoint, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${cfApiToken}` },
+        body: form,
+        signal: controller.signal,
+      });
+    } catch (e) {
+      clearTimeout(timer);
+      const err = new Error(
+        e.name === 'AbortError'
+          ? 'Cloudflare Workers AI image generation timed out.'
+          : `Cloudflare Workers AI request failed: ${e.message}`
+      );
+      err.statusCode = 504;
+      throw err;
+    }
+    clearTimeout(timer);
+
+    const contentType = cfRes.headers.get('content-type') || '';
+    if (!cfRes.ok) {
+      const errPayload = await cfRes.json().catch(() => ({}));
+      const msg =
+        errPayload?.errors?.[0]?.message ||
+        errPayload?.error ||
+        `Cloudflare Workers AI error (${cfRes.status})`;
+      const err = new Error(msg);
+      err.statusCode = cfRes.status === 429 ? 503 : 502;
+      throw err;
+    }
+
+    if (contentType.startsWith('image/')) {
+      const buf = Buffer.from(await cfRes.arrayBuffer());
+      return {
+        base64: buf.toString('base64'),
+        mimeType: contentType.split(';')[0].trim(),
+        isModelPreview: !hasPerson,
+      };
+    }
+
+    const cfJson = await cfRes.json().catch(() => ({}));
+    const b64 = cfJson?.result?.image;
+    if (!b64) {
+      throw new Error('Cloudflare Workers AI did not return an image.');
+    }
+    return {
+      base64: b64,
+      mimeType: 'image/png',
+      isModelPreview: !hasPerson,
+    };
+  }
+
+  // 2. Fallback to Gemini if Cloudflare Workers AI is not configured
   const apiKey = getGeminiKey();
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     TRYON_MODEL

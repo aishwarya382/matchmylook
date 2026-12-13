@@ -1,6 +1,6 @@
 import { isPlaceholderEnv } from '../config/constants.js';
 
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-4-20250514';
 
 export const isAiConfigured = () => !isPlaceholderEnv(process.env.AI_API_KEY);

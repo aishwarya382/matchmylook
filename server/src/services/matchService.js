@@ -113,7 +113,6 @@ export const generateOutfitImage = async (imagePrompt) => {
 
   const imageModels = [
     process.env.AI_IMAGE_MODEL?.trim(),
-    'gemini-2.0-flash-exp-image-generation',
     'gemini-2.5-flash-image',
   ].filter(Boolean);
 
@@ -159,7 +158,7 @@ export const generateMatchLook = async ({ imageBuffer, mimeType, occasion, style
     throw err;
   }
 
-  const model = process.env.AI_MODEL?.trim() || 'gemini-2.5-flash';
+  const model = process.env.AI_MODEL?.trim() || 'gemini-3.5-flash-lite';
   const imageBase64 = imageBuffer.toString('base64');
   const prompt = buildMatchPrompt({ occasion, style, gender, budgetInr });
 

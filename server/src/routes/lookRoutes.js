@@ -3,6 +3,7 @@ import { body, param } from 'express-validator';
 import rateLimit from 'express-rate-limit';
 import {
   analyzeLook,
+  saveCompleteLook,
   getLooks,
   getLookById,
   regenerateLook,
@@ -59,6 +60,13 @@ router.post(
   lookFilterValidators,
   handleValidationErrors,
   analyzeLook
+);
+
+router.post(
+  '/save-complete',
+  uploadDressImage,
+  validateImageSignature,
+  saveCompleteLook
 );
 
 router.get('/', getLooks);

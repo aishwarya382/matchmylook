@@ -123,12 +123,21 @@ export const generateCompleteLook = async (req, res) => {
         const share = Number(plan?.budgetShare) || 1 / selectedCategories.length;
         const maxPriceInr = Math.max(150, Math.round(budgetInr * share * 1.4));
 
-        const rawCandidates = await provider.searchProducts({
+        let rawCandidates = await provider.searchProducts({
           query,
           category: cat,
           maxPriceInr,
           limit: 8,
         });
+
+        if (rawCandidates.length === 0) {
+          rawCandidates = await provider.searchProducts({
+            query: `${cat.replace('_', ' ')} women`,
+            category: cat,
+            maxPriceInr: budgetInr,
+            limit: 8,
+          });
+        }
 
         candidatesByCategory[cat] = await rankCandidatesWithGemini({
           dressAnalysis,

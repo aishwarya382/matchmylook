@@ -81,8 +81,32 @@ export default function UploadPage() {
   const [rejectedIds, setRejectedIds] = useState([]);
   const [imageLoading, setImageLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState('');
+  const [savingLook, setSavingLook] = useState(false);
+  const [savedLookId, setSavedLookId] = useState('');
 
   const activeLook = activeIndex >= 0 ? history[activeIndex] : null;
+
+  const handleSaveCompleteLook = async () => {
+    if (!file || !activeLook || savingLook) return;
+    setSavingLook(true);
+    try {
+      const formData = new FormData();
+      formData.append('image', file);
+      formData.append('dressAnalysis', JSON.stringify(activeLook.dressAnalysis || {}));
+      formData.append('items', JSON.stringify(activeLook.items || {}));
+      formData.append('occasion', activeLook.occasion || occasion || '');
+
+      const { data } = await api.post('/looks/save-complete', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      setSavedLookId(data.look?._id || 'saved');
+      toast.success('Saved to My Looks!');
+    } catch (err) {
+      toast.error(extractApiError(err, 'Failed to save look.'));
+    } finally {
+      setSavingLook(false);
+    }
+  };
 
   useEffect(() => {
     return () => {
@@ -436,11 +460,10 @@ export default function UploadPage() {
                   key={cat.id}
                   type="button"
                   onClick={() => toggleCategory(cat.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium transition-all border ${
-                    checked
-                      ? 'bg-stone-900 text-white border-stone-900 shadow-sm'
-                      : 'bg-white/70 text-stone-700 border-stone-200 hover:bg-white'
-                  }`}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-medium transition-all border ${checked
+                    ? 'bg-stone-900 text-white border-stone-900 shadow-sm'
+                    : 'bg-white/70 text-stone-700 border-stone-200 hover:bg-white'
+                    }`}
                 >
                   {checked && <Check className="w-3.5 h-3.5" />}
                   {cat.label}
@@ -470,18 +493,16 @@ export default function UploadPage() {
                 return (
                   <div key={s.key} className="text-center">
                     <div
-                      className={`h-1.5 rounded-full mb-1.5 transition-all ${
-                        isDone
-                          ? 'bg-emerald-600'
-                          : isCurrent
+                      className={`h-1.5 rounded-full mb-1.5 transition-all ${isDone
+                        ? 'bg-emerald-600'
+                        : isCurrent
                           ? 'bg-amber-600 animate-pulse'
                           : 'bg-stone-200'
-                      }`}
+                        }`}
                     />
                     <span
-                      className={`text-xs font-medium ${
-                        isCurrent ? 'text-stone-900' : isDone ? 'text-emerald-700' : 'text-stone-400'
-                      }`}
+                      className={`text-xs font-medium ${isCurrent ? 'text-stone-900' : isDone ? 'text-emerald-700' : 'text-stone-400'
+                        }`}
                     >
                       {s.label}
                     </span>
@@ -518,6 +539,19 @@ export default function UploadPage() {
       {/* Complete Look Result */}
       {activeLook && (
         <div className="space-y-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-editorial text-2xl font-semibold text-stone-900">
+              Your Complete Look
+            </h2>
+            <button
+              type="button"
+              onClick={handleSaveCompleteLook}
+              disabled={savingLook || Boolean(savedLookId)}
+              className="px-4 py-2 rounded-xl bg-stone-900 text-white text-sm font-medium hover:bg-stone-800 disabled:opacity-60 transition"
+            >
+              {savingLook ? 'Saving...' : savedLookId ? 'Saved to My Looks ✓' : 'Save Look'}
+            </button>
+          </div>
           {/* History switcher */}
           {history.length > 1 && (
             <div className="flex items-center gap-2 flex-wrap">
@@ -530,11 +564,10 @@ export default function UploadPage() {
                   key={idx}
                   type="button"
                   onClick={() => setActiveIndex(idx)}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition ${
-                    idx === activeIndex
-                      ? 'bg-stone-900 text-white'
-                      : 'bg-white/70 text-stone-700 border border-stone-200 hover:bg-white'
-                  }`}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition ${idx === activeIndex
+                    ? 'bg-stone-900 text-white'
+                    : 'bg-white/70 text-stone-700 border border-stone-200 hover:bg-white'
+                    }`}
                 >
                   Look {idx + 1}
                 </button>
@@ -573,6 +606,15 @@ export default function UploadPage() {
 
             {/* "I don't like it" actions */}
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              {activeLook.tryOnImage?.dataUrl && (
+                <a
+                  href={activeLook.tryOnImage.dataUrl}
+                  download="matchmylook-tryon.png"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-stone-900 text-sm font-medium text-white hover:bg-stone-800"
+                >
+                  Download
+                </a>
+              )}
               <button
                 type="button"
                 disabled={Boolean(actionLoading) || imageLoading}
@@ -601,9 +643,9 @@ export default function UploadPage() {
               if (!item) return null;
               const checkedTime = item.priceCheckedAt
                 ? new Date(item.priceCheckedAt).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })
                 : '';
 
               return (

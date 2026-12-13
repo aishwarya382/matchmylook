@@ -9,8 +9,8 @@ export default function LandingPage() {
     <div className="overflow-hidden">
       {/* Hero Section */}
       <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 lg:pt-20">
-        <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
-          <div className="lg:col-span-7">
+        <div className="animate-fade-up mx-auto max-w-2xl text-center">
+          <div>
             <span className="glass-pill inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-stone-700">
               <Sparkles className="h-3.5 w-3.5 text-terracotta" />
               AI Accessory Stylist
@@ -21,11 +21,11 @@ export default function LandingPage() {
               <span className="italic text-terracotta">Master</span> every detail.
             </h1>
 
-            <p className="mt-4 max-w-md text-base leading-relaxed text-stone-600">
+            <p className="mx-auto mt-4 max-w-md text-base leading-relaxed text-stone-600">
               Instant jewelry, footwear, bag, and lip pairings tailored to your outfit.
             </p>
 
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row sm:items-center">
               <Link
                 to={isAuthenticated ? '/upload' : '/register'}
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-stone-900 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-stone-800"
@@ -41,73 +41,6 @@ export default function LandingPage() {
                   Sign In
                 </Link>
               )}
-            </div>
-          </div>
-
-          {/* Editorial Preview Card */}
-          <div className="lg:col-span-5">
-            <div className="glass-panel relative rounded-[2rem] p-5">
-              <div className="flex items-center justify-between border-b border-stone-200/60 pb-3">
-                <div>
-                  <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
-                    Sample Edit
-                  </p>
-                  <p className="font-editorial text-xl font-semibold text-stone-900">
-                    Emerald Satin Midi
-                  </p>
-                </div>
-                <span className="rounded-full bg-sand px-3 py-1 text-xs font-medium text-stone-700">
-                  Party
-                </span>
-              </div>
-
-              <div className="mt-4 space-y-3">
-                {[
-                  {
-                    cat: 'Earrings',
-                    item: 'Champagne Gold Drops',
-                    hex: '#D4AF37',
-                    color: 'Gold',
-                    note: 'Frames the open neckline.',
-                  },
-                  {
-                    cat: 'Footwear',
-                    item: 'Espresso Suede Heels',
-                    hex: '#4A3525',
-                    color: 'Espresso',
-                    note: 'Balances rich jewel tones.',
-                  },
-                  {
-                    cat: 'Lip Shade',
-                    item: 'Spiced Berry Matte',
-                    hex: '#7A2E3A',
-                    color: 'Berry',
-                    note: 'Crisp evening contrast.',
-                  },
-                ].map((sample) => (
-                  <div
-                    key={sample.cat}
-                    className="glass-card rounded-2xl p-3.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-stone-400">
-                        {sample.cat}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-700">
-                        <span
-                          className="h-3 w-3 rounded-full border border-black/10"
-                          style={{ backgroundColor: sample.hex }}
-                        />
-                        {sample.color}
-                      </span>
-                    </div>
-                    <p className="mt-1 font-editorial text-lg font-semibold text-stone-900">
-                      {sample.item}
-                    </p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-stone-600">{sample.note}</p>
-                  </div>
-                ))}
-              </div>
             </div>
           </div>
         </div>

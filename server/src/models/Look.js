@@ -9,6 +9,7 @@ const recommendationItemSchema = new mongoose.Schema(
     material: { type: String, default: '', trim: true },
     whyItWorks: { type: String, required: true, trim: true },
     shopQuery: { type: String, default: '', trim: true },
+    imageUrl: { type: String, default: '', trim: true },
     shopLinks: {
       type: [
         {

@@ -1,11 +1,21 @@
 import { ExternalLink, ShoppingBag } from 'lucide-react';
 
 export default function RecommendationCard({ title, data, icon: Icon }) {
-  if (!data) return null;
+  if (!data || data.item === 'Not selected') return null;
 
   return (
     <article className="glass-card flex flex-col justify-between rounded-2xl p-4 transition duration-300 hover:-translate-y-0.5 hover:shadow-editorial">
       <div>
+        {data.imageUrl && (
+          <div className="mb-3 overflow-hidden rounded-xl bg-stone-100">
+            <img
+              src={data.imageUrl}
+              alt={data.item}
+              className="h-36 w-full object-contain p-2 transition-transform duration-300 ease-out hover:scale-105"
+              loading="lazy"
+            />
+          </div>
+        )}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
             {Icon && (

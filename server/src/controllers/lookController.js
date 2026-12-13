@@ -98,6 +98,125 @@ export const analyzeLook = async (req, res, next) => {
 };
 
 /**
+ * POST /api/looks/save-complete
+ * Save a Complete-Look AI Stylist result (dress photo + product recommendations) to My Looks
+ */
+export const saveCompleteLook = async (req, res, next) => {
+  let uploadedPublicId = '';
+
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'Dress image is required.' });
+    }
+
+    if (!isCloudinaryConfigured()) {
+      return res.status(503).json({
+        success: false,
+        message: 'Image storage is not configured.',
+      });
+    }
+
+    let dressAnalysis = {};
+    let items = {};
+    try {
+      dressAnalysis = JSON.parse(req.body.dressAnalysis || '{}');
+      items = JSON.parse(req.body.items || '{}');
+    } catch {
+      return res.status(400).json({ success: false, message: 'Invalid look payload.' });
+    }
+
+    const uploadResult = await uploadBufferToCloudinary(req.file.buffer, req.file.mimetype);
+    uploadedPublicId = uploadResult.publicId;
+
+    const occasion = (req.body.occasion || dressAnalysis.suitableOccasion || 'casual')
+      .trim()
+      .toLowerCase();
+
+    const dressAttributes = {
+      dressType: dressAnalysis.dressType || 'Outfit',
+      dominantColor: dressAnalysis.mainColor?.name || 'Custom',
+      dominantColorHex: dressAnalysis.mainColor?.hex || '#64748b',
+      secondaryColors: Array.isArray(dressAnalysis.secondaryColors)
+        ? dressAnalysis.secondaryColors
+        : [],
+      pattern: dressAnalysis.pattern || 'solid',
+      neckline: dressAnalysis.neckline || 'unknown',
+      sleeve: dressAnalysis.sleeve || 'unknown',
+      length: dressAnalysis.length || 'unknown',
+      fabric: dressAnalysis.fabric || 'unknown',
+      styleOccasion: occasion,
+      summary: dressAnalysis.summary || `Complete look for ${occasion}`,
+    };
+
+    const toRecItem = (item) => {
+      if (!item || !item.title) {
+        return {
+          item: 'Not selected',
+          colorName: dressAttributes.dominantColor,
+          colorHex: dressAttributes.dominantColorHex,
+          material: '',
+          whyItWorks: 'Not included in this look',
+          shopQuery: '',
+          shopLinks: [],
+        };
+      }
+      const why = item.reason || (item.priceDisplay ? `${item.priceDisplay}` : 'Matched for your look');
+      return {
+        item: item.title,
+        colorName: dressAttributes.dominantColor,
+        colorHex: dressAttributes.dominantColorHex,
+        material: item.brand || occasion,
+        whyItWorks: why,
+        shopQuery: item.title,
+        imageUrl: item.imageUrl || '',
+        shopLinks: item.buyUrl ? [{ label: item.brand || 'Buy', url: item.buyUrl }] : [],
+      };
+    };
+
+    const recommendations = {
+      jewelry: {
+        earrings: toRecItem(items.earrings),
+        necklace: toRecItem(items.necklace),
+        bracelet: toRecItem(items.bangles),
+        rings: toRecItem(items.ring),
+      },
+      footwear: toRecItem(items.footwear),
+      bag: toRecItem(items.bag),
+      belt: toRecItem(items.hip_chain),
+      hairAccessories: toRecItem(items.maang_tikka),
+      makeup: toRecItem(items.lipstick),
+      overallStylingNote: `Complete look for ${occasion}`,
+    };
+
+    const look = await Look.create({
+      userId: req.user._id,
+      imageUrl: uploadResult.url,
+      cloudinaryPublicId: uploadResult.publicId,
+      dressAttributes,
+      recommendations,
+      occasion,
+      filters: {
+        budget: 'mid-range',
+        gender: 'women',
+        stylePreference: 'indo-western',
+      },
+      isSaved: true,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Look saved to My Looks.',
+      look,
+    });
+  } catch (err) {
+    if (uploadedPublicId) {
+      await deleteFromCloudinary(uploadedPublicId);
+    }
+    next(err);
+  }
+};
+
+/**
  * GET /api/looks
  * Fetch the authenticated user's looks (supports ?occasion= & ?saved=true)
  */
